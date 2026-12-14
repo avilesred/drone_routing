@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.3)  14 DEC 2026 19:18
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.3)  14 DEC 2026 19:31
 entering extended mode
 **memoria.tex
 (./memoria.tex
@@ -661,12 +661,12 @@ ine 226.
  [4 <../results/figures/metrics_combined.png>] [5 <../results/figures/pareto_fr
 onts.png> <../results/figures/routes_example.png>]
 (./tabla_full.tex)
-Underfull \hbox (badness 1221) in paragraph at lines 277--282
+Underfull \hbox (badness 1221) in paragraph at lines 273--278
 \T1/lmr/bx/n/10.95 (+20) Reproducción. \T1/lmtt/m/n/10.95 make instances && mak
 e experiments && python scripts/analyze.py &&
  []
 
-[6] [7] (./memoria.aux)
+[6] (./memoria.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-22>
@@ -675,11 +675,11 @@ Package rerunfilecheck Info: File `memoria.out' has not changed.
 (rerunfilecheck)             Checksum: D79C1AE2AFF7971B4A0B05CB756610CC;1563.
  ) 
 Here is how much of TeX's memory you used:
- 15111 strings out of 476106
- 240385 string characters out of 5793933
+ 15094 strings out of 476106
+ 240148 string characters out of 5793933
  1946975 words of memory out of 5000000
- 36639 multiletter control sequences out of 15000+600000
- 657290 words of font info for 207 fonts, out of 8000000 for 9000
+ 36635 multiletter control sequences out of 15000+600000
+ 652601 words of font info for 202 fonts, out of 8000000 for 9000
  59 hyphenation exceptions out of 8191
  75i,11n,79p,1004b,535s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/ty
@@ -694,10 +694,10 @@ pe1/public/lm/lmri10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy10.pfb></u
 sr/share/texmf/fonts/type1/public/lm/lmsy7.pfb></usr/share/texmf/fonts/type1/pu
 blic/lm/lmsy8.pfb></usr/share/texmf/fonts/type1/public/lm/lmtk10.pfb></usr/shar
 e/texmf/fonts/type1/public/lm/lmtt10.pfb>
-Output written on memoria.pdf (7 pages, 608374 bytes).
+Output written on memoria.pdf (6 pages, 606228 bytes).
 PDF statistics:
- 213 PDF objects out of 1000 (max. 8388607)
- 159 compressed objects within 2 object streams
- 31 named destinations out of 1000 (max. 500000)
- 54880 words of extra memory for PDF output out of 61914 (max. 10000000)
+ 202 PDF objects out of 1000 (max. 8388607)
+ 149 compressed objects within 2 object streams
+ 26 named destinations out of 1000 (max. 500000)
+ 52832 words of extra memory for PDF output out of 61914 (max. 10000000)
 

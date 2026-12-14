@@ -1,0 +1,27 @@
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{rlrrrrrr}
+\toprule
+$N$ & Algoritmo & Tiempo (s) & Mem. (MB) & $|F|$ & HV & HV/HV$_{ref}$ & Div. \\
+\midrule
+10 & B\&B & 0.50 $\pm$ 0.020 & 5.1 & 15.0 & 0.986 & 1.00 & 0.596 \\
+ & Geométrica & 0.011 $\pm$ 0.000 & 0.1 & 10.0 & 0.911 & 0.92 & 0.563 \\
+ & NSGA-II & 4.88 $\pm$ 0.059 & 1.5 & 10.8 & 0.932 & 0.94 & 0.544 \\
+\midrule
+15 & B\&B & 30.0$^{\ast}$ $\pm$ 0.001 & 21.8 & 3.0 & 0.370 & 1.00 & 0.959 \\
+ & Geométrica & 0.012 $\pm$ 0.001 & 0.0 & 3.0 & 0.370 & 1.00 & 0.959 \\
+ & NSGA-II & 6.11 $\pm$ 0.25 & 1.5 & 3.0 & 0.370 & 1.00 & 0.959 \\
+\midrule
+20 & B\&B & 30.0$^{\ast}$ $\pm$ 0.001 & 18.0 & 9.0 & 0.505 & 0.48 & 0.549 \\
+ & Geométrica & 0.049 $\pm$ 0.002 & 0.1 & 7.0 & 0.506 & 0.48 & 0.394 \\
+ & NSGA-II & 9.34 $\pm$ 1.12 & 1.6 & 4.0 & 0.688 & 0.66 & 0.378 \\
+\midrule
+25 & B\&B & 30.0$^{\ast}$ $\pm$ 0.000 & 21.3 & 6.0 & 0.659 & 0.81 & 0.742 \\
+ & Geométrica & 0.069 $\pm$ 0.004 & 0.3 & 10.0 & 0.803 & 0.99 & 0.599 \\
+ & NSGA-II & 9.22 $\pm$ 0.51 & 1.6 & 10.2 & 0.626 & 0.77 & 0.620 \\
+\bottomrule
+\end{tabular}
+\caption{Media de 5 r\'eplicas (tiempo: $\pm$ desv. t\'ipica). $|F|$: tama\~no medio del frente; HV: hipervolumen normalizado; Div.: distancia media entre soluciones. $^{\ast}$ el B\&B agot\'o el l\'imite de 30\,s (frente parcial).}
+\label{tab:res}
+\end{table}

@@ -1,0 +1,284 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.1cm,top=2cm,bottom=2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,graphicx,enumitem,microtype}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[font=small,labelfont=bf,skip=3pt]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand{\figurename}{Figura}
+\renewcommand{\tablename}{Tabla}
+\floatname{algorithm}{Algoritmo}
+\renewcommand{\refname}{Referencias}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.5pt}
+\setlist{nosep,leftmargin=1.4em}
+\emergencystretch=3em
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\floatpagefraction}{0.8}
+\algrenewcommand\algorithmicrequire{\textbf{Entrada:}}
+\algrenewcommand\algorithmicensure{\textbf{Salida:}}
+\algrenewcommand\algorithmicreturn{\textbf{devolver}}
+\algrenewcommand\algorithmicif{\textbf{si}}
+\algrenewcommand\algorithmicthen{\textbf{entonces}}
+\algrenewcommand\algorithmicfor{\textbf{para}}
+\algrenewcommand\algorithmicdo{\textbf{hacer}}
+\algrenewcommand\algorithmicend{\textbf{fin}}
+\algrenewcommand\algorithmicforall{\textbf{para cada}}
+
+% >>> COMPLETAR antes de entregar <<<
+\newcommand{\autor}{Fernando Avil\'es Redondo}
+\newcommand{\repourl}{\url{https://github.com/avilesred/drone_routing}}
+
+\title{\vspace{-1.2cm}\textbf{Rutas de dron multiobjetivo con recargas y zonas no-fly:}\\
+B\&B exacto, heur\'istica geom\'etrica y NSGA-II\vspace{-0.2cm}}
+\author{\autor \\ \small Dise\~no Avanzado de Algoritmos}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-0.8cm}
+
+%% ------------------------------------------------------------------------------------------
+\section{Introducci\'on}
+Un dron de reparto debe salir del hub central, visitar una sola vez cada uno de $N$ puntos de entrega y
+volver al hub, sobre un mapa con $M$ estaciones de recarga y $P$ zonas no-fly poligonales. Cada arista tiene un peso
+vectorial $\langle$distancia, riesgo, consumo de bater\'ia$\rangle$ y se desea minimizar a la vez la distancia, el
+riesgo acumulado y el n\'umero de paradas de recarga, sin cruzar ninguna zona prohibida. Es un TSP
+(NP-dif\'icil) con tres objetivos, aristas prohibidas por geometr\'ia y una restricci\'on de recurso (bater\'ia); lo
+que se busca no es una soluci\'on sino el \emph{frente de Pareto}.
+
+Se implementan y comparan tres enfoques: (i) un \emph{Branch \& Bound} multiobjetivo exacto (\texttt{exact\_bb/}),
+(ii) una heur\'istica geom\'etrica basada en envolvente convexa y tests de intersecci\'on de segmentos
+(\texttt{geo\_heuristic/}) y (iii) NSGA-II (\texttt{metaheuristic/}). Se eval\'uan en instancias de
+$N=10,15,20,25$ destinos (m\'as $N=8,12$ auxiliares) con $\geq3$ zonas no-fly, midiendo tiempo, memoria pico,
+hipervolumen y diversidad del frente. C\'odigo, instancias y resultados: \repourl.
+
+%% ------------------------------------------------------------------------------------------
+\section{Modelado formal}
+\textbf{Datos.} Nodos $V=\{h\}\cup D\cup S$ en el plano ($|D|=N$ destinos, $|S|=M$ estaciones), zonas no-fly
+$Z_1,\dots,Z_P$ (pol\'igonos) y, para cada par $u,v$, el vector $w_{uv}=(d_{uv},\rho_{uv},e_{uv})$ de distancia,
+riesgo y consumo; $Q$ es la capacidad de la bater\'ia.
+
+\textbf{Aristas admisibles.} Con la orientaci\'on $o(p,q,r)=\operatorname{sgn}\big((q-p)\times(r-p)\big)$, los
+segmentos $pq$ y $rs$ se cortan si $o(p,q,r)\neq o(p,q,s)$ y $o(r,s,p)\neq o(r,s,q)$, o si hay un caso colineal con
+un extremo sobre el otro segmento (\texttt{common/geometry.py}). Una arista $uv$ \emph{toca} $Z_p$ si corta alguna
+arista del pol\'igono o su punto medio es interior (ray casting). Se define
+\[
+E=\{\,uv:\ uv\cap Z_p=\emptyset\ \ \forall p,\quad e_{uv}\le Q\,\}.
+\]
+Se aplica al cargar cada instancia y de nuevo, de forma independiente, en el validador de soluciones.
+
+\textbf{Rutas y bater\'ia.} Una ruta es una permutaci\'on $\pi$ de $D$, que da el circuito
+$x_0=h,x_1=\pi_1,\dots,x_N=\pi_N,x_{N+1}=h$. Cada \emph{tramo} $x_i\to x_{i+1}$ es directo o pasa por una
+estaci\'on $s_i\in S$ ($x_i\to s_i\to x_{i+1}$, con recarga completa en $s_i$); los destinos nunca se usan como paso.
+La bater\'ia empieza en $b_0=Q$; un tramo directo exige $b\ge e_{uv}$ y deja $b-e_{uv}$; un tramo con recarga
+exige $b\ge e_{us}$ y deja $Q-e_{sv}$ (se requiere $uv$, $us$, $sv\in E$).
+
+\textbf{Objetivos.} Se minimiza $f(R)=\big(\sum d,\ \sum\rho,\ K\big)$, con $K$ el n\'umero de tramos con recarga.
+$R$ domina a $R'$ si $f(R)\le f(R')$ componente a componente y $f(R)\neq f(R')$; el frente de Pareto es el conjunto
+de im\'agenes no dominadas. El espacio tiene $N!\,(M+1)^{N+1}$ rutas candidatas.
+
+\textbf{Propiedad clave (monoton\'ia de la bater\'ia).} Si dos prefijos tienen el mismo conjunto visitado y el mismo
+\'ultimo nodo, y el primero tiene $d,\rho,K$ no mayores y bater\'ia $b\ge b'$, toda continuaci\'on factible del
+segundo lo es del primero con coste no mayor (la factibilidad solo depende de $b\ge$ consumo y $b$ se resetea al
+recargar). Justifica las reglas de dominancia de las secciones siguientes.
+
+%% ------------------------------------------------------------------------------------------
+\section{Descripci\'on de los algoritmos}
+\textbf{Decodificador Pareto (com\'un).} Dado un orden $\pi$, una programaci\'on din\'amica sobre etiquetas
+$(d,\rho,K,b)$ recorre los $N+1$ tramos expandiendo cada etiqueta con cada opci\'on (directa o v\'ia estaci\'on) y
+podando las dominadas, y devuelve todas las elecciones de recarga no dominadas para ese orden. Es exacto salvo un
+adelgazamiento opcional del n\'umero de etiquetas por valor de $K$ (usado solo en las heur\'isticas) y se verific\'o
+contra enumeraci\'on completa (\texttt{tests/}).
+
+\subsection{B\&B multiobjetivo exacto (\texttt{exact\_bb/})}
+B\'usqueda en profundidad sobre rutas parciales; cada nodo del \'arbol es una etiqueta $(d,\rho,K,b)$ del estado
+(conjunto visitado, \'ultimo nodo). Hijos ordenados por coste escalar para hallar pronto buenas soluciones.
+\begin{algorithm}[ht]
+\caption{\textsc{BranchBound}$(\text{visitados},u,d,\rho,K,b)$}
+\begin{algorithmic}[1]
+\small
+\State \textbf{si} se agot\'o el tiempo \textbf{entonces} devolver el archivo $\mathcal A$ (parcial, no \'optimo)
+\If{todos visitados} \ForAll{opci\'on $u\to h$ factible} insertar $(d,\rho,K)+$coste en $\mathcal A$ \EndFor; \Return \EndIf
+\State $(\ell_d,\ell_\rho,\ell_K)\gets$ \textsc{CotaInferior}(visitados,$u,b$)
+\If{$\exists a\in\mathcal A:\ a\le(d+\ell_d,\ \rho+\ell_\rho,\ K+\ell_K)$} \Return \Comment{poda por cota}\EndIf
+\ForAll{$v$ pendiente, opci\'on $o$ de $u\to v$ con $b\ge$ consumo}
+  \State etiqueta $\lambda'=(d',\rho',K',b')$; \textbf{si} $\lambda'$ est\'a dominada en $(\text{visitados}\cup v,v)$ \textbf{entonces} continuar
+  \State quitar de ese estado las etiquetas dominadas por $\lambda'$; guardar $\lambda'$; \textsc{BranchBound}$(\dots,v,\lambda')$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Cota inferior.} Cada nodo pendiente y el hub necesitan un tramo de entrada: $\ell_d$ ($\ell_\rho$) es la suma,
+sobre ellos, del tramo de entrada m\'as corto (m\'as seguro) disponible desde otro pendiente o desde $u$; es una
+relajaci\'on de asignaci\'on, luego v\'alida. Con $E_{\min}$ la suma an\'aloga del consumo, cada recarga aporta a lo
+sumo $Q$ de energ\'ia, as\'i que $\ell_K=\max\{0,\lceil (E_{\min}-b)/Q\rceil\}$. El archivo se inicializa con
+soluciones de vecino m\'as cercano + 2-opt/Or-opt (solo aportan cotas superiores). Si el \'arbol se agota, el archivo
+es el frente exacto; si no, es un frente parcial (modo \emph{anytime}).
+\emph{Coste:} $O(2^N N)$ estados, cada uno con a lo sumo $L$ etiquetas no dominadas y $O(N(M+1))$ hijos, es decir
+$O(2^N N^2 (M+1) L)$ en tiempo y $O(2^N N L)$ en memoria en el peor caso; se limita a $1{,}5\cdot10^{6}$ etiquetas
+memorizadas (solo debilita la poda, no la exactitud).
+
+\subsection{Heur\'istica geom\'etrica (\texttt{geo\_heuristic/})}
+Para cada vector de pesos $(\lambda,\mu)$ (11 valores de $\lambda\in[0,1]$ $\times$ $\mu\in\{0,0.5,2\}$), con coste
+de tramo $\lambda\, d/\bar d+(1-\lambda)\,\rho/\bar\rho+\mu K$ (mejor opci\'on directa o con parada; las aristas
+bloqueadas se sustituyen por rodeos v\'ia estaci\'on):
+(1)~envolvente convexa de $\{h\}\cup D$ (Andrew, $O(n\log n)$) como circuito inicial;
+(2)~inserci\'on m\'as barata de los puntos interiores, $O(n^3)$;
+(3)~2-opt \emph{guiado por cruces}: primero se examinan los pares de aristas que se cortan (intersecci\'on propia de
+segmentos, ya que un circuito euclídeo \'optimo no se autocruza), despu\'es el resto, y Or-opt, $O(n^2)$ por barrido;
+(4)~el orden y su inverso se decodifican con el decodificador Pareto, $O(N(M{+}1)L^2)$. La uni\'on se filtra por
+dominancia. No ofrece garant\'ia de optimalidad.
+
+\subsection{NSGA-II (\texttt{metaheuristic/})}
+Cromosoma: permutaci\'on de destinos m\'as un gen por destino con la estaci\'on del tramo que llega a \'el (o
+``directo''); atarlo al destino mantiene su sentido cuando cambia el orden. La decodificaci\'on repara (si el gen
+no existe por una arista no-fly o la bater\'ia no alcanza, elige la mejor opci\'on factible que permita continuar y
+reescribe el gen); si no hay opci\'on, el individuo es infactible y se compara con la dominancia con restricciones de
+Deb. Torneo binario por rango y \emph{crowding}, cruce OX sobre la permutaci\'on y uniforme sobre los genes
+($p_c=0{,}9$), mutaci\'on por swap/inversi\'on/inserci\'on y de genes de recarga, poblaci\'on 200 y
+$300+20N$ generaciones, con un archivo externo de no dominadas que se devuelve como frente. Coste
+$O\big(G\,(P\,N + P^2)\big)$ con $G$ generaciones y $P$ individuos (ordenaci\'on no dominada vectorizada).
+
+%% ------------------------------------------------------------------------------------------
+\section{Setup experimental}
+\textbf{Instancias.} Mapa de $100\times100$ con el hub en el centro, bater\'ia $Q=160$ y semillas fijas
+(\texttt{scripts/generate\_instances.py}). Las zonas no-fly son pol\'igonos convexos de 5--8 v\'ertices; los
+destinos y estaciones se sit\'uan fuera de ellas. Para cada arista, la distancia es euclídea; el riesgo es la
+distancia por la densidad media de riesgo a lo largo del segmento (cinco focos gaussianos de poblaci\'on m\'as la
+cercan\'ia a las zonas no-fly), de modo que el camino m\'as corto no es el m\'as seguro; el consumo es la distancia
+por un factor $0.9$--$1.4$ seg\'un el \'angulo respecto a un viento fijo, con ruido de $\pm5\,\%$. La
+Tabla~\ref{tab:inst} resume las seis instancias; las cuatro exigidas son $N=10,15,20,25$ y $N=8,12$ se a\~nadieron
+para observar el crecimiento del B\&B antes de que agote el tiempo.
+\begin{table}[ht]
+\centering\small
+\input{tabla_instancias.tex}
+\caption{Instancias (\texttt{data/instances/}). ``Aristas bloq.'': aristas de $K_{n}$ descartadas por cruzar una zona no-fly.}
+\label{tab:inst}
+\end{table}
+
+\textbf{Protocolo.} Cada algoritmo se ejecuta 5 veces por instancia (semillas $0,\dots,4$; el B\&B y la heur\'istica son
+deterministas, de modo que sus r\'eplicas miden la variabilidad temporal). El tiempo es el de reloj
+(\texttt{perf\_counter}) de todo el algoritmo, incluida la decodificaci\'on. El B\&B tiene un l\'imite de 30\,s; si lo
+agota devuelve su frente parcial y se marca con $^\ast$. La memoria pico es el m\'aximo de memoria Python asignada
+(\texttt{tracemalloc}) en una ejecuci\'on aparte, porque \texttt{tracemalloc} ralentiza. Todas las soluciones
+devueltas pasan por un validador independiente (circuito hamiltoniano, ninguna arista toca una zona no-fly,
+bater\'ia $\ge0$, objetivos recalculados). Hardware: Intel Xeon 2.3\,GHz, un n\'ucleo en uso, Python 3.13, NumPy 2.5.
+
+\textbf{M\'etricas.} Para cada instancia, el ideal y el nadir de la uni\'on de todos los frentes devueltos (todas las
+r\'eplicas de los tres algoritmos) normalizan los tres objetivos a $[0,1]$; el \emph{frente de referencia} es el
+conjunto de no dominados de esa uni\'on. El \emph{hipervolumen} (HV) se calcula de forma exacta en 3D con punto de referencia $(1.1,1.1,1.1)$;
+HV/HV$_{ref}$ lo relativiza al del frente de referencia. La \emph{diversidad} es la distancia euclídea media entre
+pares de soluciones del frente en el espacio normalizado. Donde el B\&B demuestra optimalidad ($N\le12$) se a\~nade la fracci\'on del frente
+\'optimo recuperada exactamente y la brecha de los extremos.
+
+%% ------------------------------------------------------------------------------------------
+\section{Resultados}
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{../results/figures/metrics_combined.png}
+\caption{Tiempo medio (escala log; marcador hueco: el B\&B agot\'o los 30\,s), hipervolumen y diversidad del frente
+(media de 5 r\'eplicas, barras = desviaci\'on t\'ipica) frente a $N$.}
+\label{fig:metrics}
+\end{figure}
+\input{tabla_main.tex}
+
+\textbf{Tiempo y memoria (Fig.~\ref{fig:metrics}, Tabla~\ref{tab:res}).} El B\&B crece de 0.09\,s ($N=8$) a 0.50\,s
+($N=10$) y 0.89\,s ($N=12$), pero no termina en 30\,s a partir de $N=15$ (alcanza el tope de $1.5\cdot10^6$ etiquetas
+memorizadas, unos 20\,MB de pico). La heur\'istica geom\'etrica tarda entre 5 y 69\,ms y usa $\le0.3$\,MB. NSGA-II
+tarda 4.5--9.3\,s con $\approx1.5$\,MB; su coste crece de forma suave porque el presupuesto es proporcional a $N$.
+
+\textbf{Calidad frente al \'optimo ($N\le12$, Tabla~\ref{tab:gap}).} Como el B\&B es exacto aqu\'i, permite medir el
+error real. NSGA-II recupera exactamente el 100\,\% ($N=8$) y el 95\,\% ($N=12$) del frente \'optimo, pero solo el
+53\,\% en $N=10$ (y con 2.6\,\% de brecha en el riesgo m\'inimo); la heur\'istica recupera entre el 25\,\% y el
+67\,\%, con brechas de distancia m\'inima de hasta 3.8\,\%.
+\begin{table}[ht]
+\centering\small
+\input{tabla_gap.tex}
+\caption{Instancias donde el B\&B demuestra optimalidad: fracci\'on del frente \'optimo recuperada exactamente y brecha
+de los extremos respecto al \'optimo (media de 5 r\'eplicas).}
+\label{tab:gap}
+\end{table}
+
+\textbf{Hipervolumen y diversidad.} Con $N\le12$ el B\&B tiene HV/HV$_{ref}=1$ por construcci\'on (es el frente
+exacto); NSGA-II alcanza 0.94--1.00 y la heur\'istica 0.39--0.94. En $N=15$ los tres coinciden en un frente de tres
+puntos. En $N=20$ NSGA-II domina con HV/HV$_{ref}=0.66$ frente a 0.48 de las otras dos (con alta variabilidad entre
+semillas: desviaci\'on t\'ipica de 0.21 en el HV); en $N=25$ la mejor es la heur\'istica (0.99), seguida del B\&B parcial (0.81) y de
+NSGA-II (0.77). En diversidad el B\&B suele ser el mayor (en $N=20$: 0.55 frente a 0.39 y 0.38); la excepci\'on es $N=8$, donde la
+heur\'istica solo devuelve dos soluciones muy separadas, lo que infla la m\'etrica (una diversidad alta con pocas
+soluciones no implica una buena cobertura; hay que leerla junto con HV y $|F|$).
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{../results/figures/pareto_fronts.png}
+\caption{Aproximaciones del frente (proyecci\'on distancia--riesgo, r\'eplica 0); el tama\~no del marcador crece con el
+n\'umero de recargas.}
+\label{fig:pareto}
+\end{figure}
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{../results/figures/routes_example.png}
+\caption{$N=20$, rutas de NSGA-II: menor distancia (izq.) y menor riesgo (dcha.). Las zonas rayadas son no-fly;
+ninguna arista las cruza (comprobado por el validador).}
+\label{fig:routes}
+\end{figure}
+Las figuras~\ref{fig:pareto}--\ref{fig:routes} muestran el conflicto entre objetivos: la ruta menos arriesgada
+rodea los focos de riesgo a costa de unos 7\,\% m\'as de distancia (465 frente a 434) y reduce el riesgo un 5\,\%
+(771 frente a 810), con las mismas 4 recargas.
+
+%% ------------------------------------------------------------------------------------------
+\section{Discusi\'on}
+\textbf{Exactitud frente a escalabilidad.} El B\&B es la \'unica t\'ecnica que certifica el frente, y las cotas y la
+dominancia de etiquetas lo hacen llegar a $N=12$ en menos de un segundo, pero su comportamiento exponencial
+($2^N$ estados) se manifiesta en $N=15$: la memoria de etiquetas se satura y no termina en 30\,s. A partir de ah\'i su
+frente es parcial (la semilla de b\'usqueda local m\'as lo que el DFS mejora a tiempo), y su HV es el de una
+t\'ecnica anytime, no el del \'optimo; en $N=15$ coincide con las otras dos, pero eso solo indica consenso, no optimalidad.
+
+\textbf{Heur\'istica geom\'etrica.} Es de dos a tres \'ordenes de magnitud m\'as r\'apida que NSGA-II, y en $N=25$ es la
+que logra el mejor HV. Su l\'imite es la diversidad: construye pocos circuitos distintos (entre 4 y 22 \'ordenes distintos) y
+recupera solo parte del frente \'optimo en $N\le12$. Es adecuada como soluci\'on r\'apida o como semilla.
+
+\textbf{NSGA-II.} Se acerca al frente \'optimo en $N\le12$ (HV/HV$_{ref}\ge0.94$) y es la mejor en $N=20$, pero es
+estoc\'astica: la desviaci\'on del HV en $N=20$ muestra que con 5 semillas hay ejecuciones mucho peores que otras, y en
+$N=25$ queda por detr\'as de la heur\'istica con m\'as de 100 veces su tiempo, as\'i que su presupuesto ($300+20N$ generaciones)
+es probablemente insuficiente para los tama\~nos mayores.
+
+\textbf{Limitaciones.} (i) Con 5 r\'eplicas y 6 instancias no se pueden sacar conclusiones estad\'isticas firmes sobre
+qu\'e t\'ecnica es mejor a $N\ge20$; las diferencias son consistentes con el ruido de NSGA-II. (ii) Las instancias son
+sint\'eticas y el modelo permite recargar en una \'unica estaci\'on por tramo. (iii) La memoria es la de Python
+(\texttt{tracemalloc}), no el RSS del proceso. (iv) El l\'imite de 30\,s es arbitrario; con m\'as tiempo el B\&B podr\'ia
+mejorar su frente parcial, aunque el crecimiento observado hace improbable cerrar $N=20$ o $25$.
+
+%% ------------------------------------------------------------------------------------------
+\section{Conclusiones}
+Se ha modelado y resuelto un TSP multiobjetivo con recargas y zonas no-fly con tres t\'ecnicas dentro de un
+mismo proyecto reproducible (\texttt{make run} sobre cualquier \texttt{.json}). El B\&B exacto, verificado contra
+fuerza bruta, da el frente \'optimo hasta $N=12$ en menos de un segundo y deja de ser viable desde $N=15$. La
+heur\'istica geom\'etrica obtiene frentes razonables en milisegundos, y NSGA-II se acerca al frente \'optimo en $N\le12$
+y es competitivo en $N=20$--$25$ a costa de segundos y de varianza entre semillas. En la pr\'actica: B\&B para
+instancias peque\~nas o para certificar, heur\'istica geom\'etrica cuando importa la rapidez, NSGA-II cuando
+se dispone de algunos segundos. Como trabajo futuro, una b\'usqueda local dentro de NSGA-II (algoritmo mem\'etico) y
+una cota inferior m\'as fuerte en el B\&B.
+
+\begin{thebibliography}{9}\small
+\item K.\,Deb, A.\,Pratap, S.\,Agarwal, T.\,Meyarivan. A fast and elitist multiobjective genetic algorithm: NSGA-II. \emph{IEEE Trans. Evol. Comput.} 6(2), 2002.
+\item T.\,Cormen et al. \emph{Introduction to Algorithms}, cap. 33 (Computational Geometry).
+\item E.\,Zitzler, L.\,Thiele. Multiobjective evolutionary algorithms: a comparative case study and the strength Pareto approach. \emph{IEEE Trans. Evol. Comput.} 3(4), 1999.
+\end{thebibliography}
+
+\appendix
+\section*{Anexo (fuera del l\'imite de p\'aginas)}
+\textbf{Reproducci\'on.} \texttt{make instances \&\& make experiments \&\& python scripts/analyze.py \&\& make report};
+una instancia suelta: \texttt{make run INSTANCE=archivo.json ALGO=all}. Estructura: \texttt{exact\_bb/},
+\texttt{geo\_heuristic/}, \texttt{metaheuristic/}, \texttt{common/}, \texttt{scripts/}, \texttt{tests/}, \texttt{data/instances/},
+\texttt{results/}. Los frentes de cada algoritmo e instancia est\'an en \texttt{results/fronts/}.
+\input{tabla_full.tex}
+
+
+\end{document}

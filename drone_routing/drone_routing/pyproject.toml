@@ -1,0 +1,15 @@
+[tool.poetry]
+name = "drone-routing"
+version = "1.0.0"
+description = "Circuito hamiltoniano multiobjetivo con recargas y zonas no-fly: B&B exacto, heurística geométrica y NSGA-II"
+authors = ["Autor <autor@example.com>"]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.9"
+numpy = ">=1.24"
+matplotlib = ">=3.7"
+
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
